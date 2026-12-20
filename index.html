@@ -108,7 +108,6 @@ nav a[hidden],.band[hidden],.proj.more[hidden],.stamp.more[hidden],#small[hidden
 .tix .sdl dt{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tix .sdl dd{font:700 14px/1.25 var(--mono);overflow-wrap:anywhere}
 @media(max-width:760px){.tix .meta{grid-template-columns:1fr 1fr}.tix .sdl{grid-column:1/-1}}
 </style>
-<style>#edbtn,#ed,#lock,#draftbar{display:none!important}</style>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="pgPink" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff3ec"/><stop offset=".6" stop-color="#ffd6c4"/><stop offset="1" stop-color="#eaa98f"/></radialGradient><radialGradient id="pgBlue" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#f1f8ff"/><stop offset=".6" stop-color="#c4def5"/><stop offset="1" stop-color="#8fb8e0"/></radialGradient><radialGradient id="pgCream" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fdf1e4"/><stop offset="1" stop-color="#e6cdb5"/></radialGradient><radialGradient id="pgLilac" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fdf8ff"/><stop offset=".6" stop-color="#eadcfb"/><stop offset="1" stop-color="#c9b0ea"/></radialGradient></defs></svg>
 
@@ -588,6 +587,12 @@ nav b.home{cursor:pointer}nav b.home:hover{color:var(--acc)}
 #draftbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:80;width:min(94vw,560px);background:#fff;color:#0f2a43;border-radius:16px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #draftbar p{margin:0}#draftbar div{display:flex;gap:8px}
 #ed.dirty [data-act=save]{animation:savep 1.8s ease-in-out infinite}@keyframes savep{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc),transparent 65%)}}
+
+#edbtn.ghhide{display:none!important}
+#ghkey{display:inline-grid;place-items:center;width:26px;height:26px;margin-left:10px;border-radius:50%;opacity:.18;color:inherit;vertical-align:middle;padding:0;background:none}
+#ghkey:hover,#ghkey:focus-visible{opacity:.8}
+.linkb{background:none;padding:0;color:var(--acc);text-decoration:underline;font:inherit}
+.ghsteps{margin:4px 0 12px 18px;display:grid;gap:6px;font-size:14px}.ghsteps a{color:var(--acc)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -1297,6 +1302,7 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const hashOf=async(pw,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:150000},k,256))};
 let lockMode='',lockDoc=null;
+const GH=/\.github\.io$/i.test(location.hostname)||new URLSearchParams(location.search).has('ghtest');
 const lockD=$('#lock');
 /* open the editor on whatever is on screen: a case study, a scrapbook, or the stop you landed at */
 const here=()=>{if(cs.open&&csK)return{tab:'projects',id:csK};if(book.open&&cur)return String(cur).startsWith('cat:')?{tab:'about',id:'cats'+cur.slice(4)}:{tab:'travels',id:cur};if(S.mode=='land'||S.mode=='fly'){if(prj()[S.to])return{tab:'projects',id:S.to};if(pal()[S.to])return{tab:'travels',id:S.to};if(S.to=='next')return{tab:'projects',id:'next'}}
@@ -1305,7 +1311,7 @@ const here=()=>{if(cs.open&&csK)return{tab:'projects',id:csK};if(book.open&&cur)
 const editHere=()=>{const h=here();if(h){edTab=h.tab;openIds.add(h.id)}if(cs.open)cs.close();if(book.open)book.close();if(S.mode=='fly')setPause(true);unlock()};
 document.addEventListener('click',e=>{if(e.target.closest('.edin'))editHere()});
 $('#edbtn').onclick=editHere;
-const unlock=async()=>{if(sessionStorage.getItem(LS)){openEd();return}
+const unlock=async()=>{if(GH)return ghUnlock();if(sessionStorage.getItem(LS)){openEd();return}
  lockMode='';$('#lockin').innerHTML='';$('#lockgo').disabled=true;$('#lockmsg').textContent='Checking who you are\u2026';lockD.showModal();
  try{const [u,db]=await Promise.all([claude.use('user'),claude.use('db')]);const own=(await u?.isOwner())??false;
   if(!db){$('#lockmsg').textContent='Edit mode only works for the page\u2019s owner, signed in to Claude.';return}
@@ -1313,7 +1319,7 @@ const unlock=async()=>{if(sessionStorage.getItem(LS)){openEd();return}
    else{lockMode='check';lockDoc._d=s.data();$('#lockmsg').textContent='Enter your password to edit this page.';$('#lockin').innerHTML='<label class="f"><span>Password</span><input type="password" id="pw1" autocomplete="current-password" required></label><p class="hint">Forgot it? Ask Claude to reset the edit-mode password.</p>';$('#lockgo').textContent='Unlock'}}
   else{lockMode='no';$('#lockmsg').textContent='Enter the password to edit this page.';$('#lockin').innerHTML='<label class="f"><span>Password</span><input type="password" id="pw1" required></label>'}
   $('#lockgo').disabled=false;$('#pw1').focus()}catch(e){console.error(e);$('#lockmsg').textContent='Edit mode couldn\u2019t start here. Open the page in Claude, signed in as its owner.'}};
-$('#lockf').addEventListener('submit',async e=>{if(e.submitter?.value=='x')return;e.preventDefault();const p1=$('#pw1')?.value||'',bad=t=>{$('#lockmsg').textContent=t;$('#pw1').value='';$('#pw1').focus()};
+$('#lockf').addEventListener('submit',async e=>{if(e.submitter?.value=='x')return;e.preventDefault();if(lockMode.startsWith('gh'))return ghSubmit();const p1=$('#pw1')?.value||'',bad=t=>{$('#lockmsg').textContent=t;$('#pw1').value='';$('#pw1').focus()};
  if(lockMode=='no')return bad('That password doesn\u2019t match.');
  if(lockMode=='new'){if(p1.length<4)return bad('Use at least 4 characters.');if(p1!=$('#pw2').value)return bad('The two passwords don\u2019t match. Try again.');
   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));try{await lockDoc.set({salt,hash:await hashOf(p1,salt)})}catch(err){return bad('Couldn\u2019t save the password. Try again.')}}
@@ -1407,7 +1413,7 @@ ed.addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.id)d.open?openId
 const mvArr=(a,i,d)=>{const j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]]};
 ed.addEventListener('change',e=>{const el=e.target;if(el.dataset.act=='ordrole'){ordRole=+el.value;renderEd()}});
 ed.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName=='SELECT')return;const a=b.dataset.act,g=b.dataset.arg||'';if(!a.startsWith('rm'))armed='';
- const doIt={tab(){edTab=g;return 'ui'},mini(){let m;holdView(()=>{m=ed.classList.toggle('mini');document.body.classList.toggle('edmini',m)});const b=ed.querySelector('[data-act=mini]');if(b)b.textContent=m?'Show panel':'Hide panel';return 1},close(){endInline();holdView(()=>{ed.hidden=true;ed.classList.remove('mini');document.body.classList.remove('editing','edmini')});return 1},lock(){sessionStorage.removeItem(LS);holdView(()=>{ed.hidden=true;document.body.classList.remove('editing','edmini')});return 1},
+ const doIt={tab(){edTab=g;return 'ui'},mini(){let m;holdView(()=>{m=ed.classList.toggle('mini');document.body.classList.toggle('edmini',m)});const b=ed.querySelector('[data-act=mini]');if(b)b.textContent=m?'Show panel':'Hide panel';return 1},close(){endInline();holdView(()=>{ed.hidden=true;ed.classList.remove('mini');document.body.classList.remove('editing','edmini')});return 1},lock(){sessionStorage.removeItem(LS);sessionStorage.removeItem('fz-gh-tok');if(GH)$('#edbtn').classList.add('ghhide');holdView(()=>{ed.hidden=true;document.body.classList.remove('editing','edmini')});return 1},
   strole(){stRole=+g;return 'ui'},
   mvproj(){const [k,d]=g.split('|');mvArr(C.roles[ordRole].o=orderOf(ordRole),orderOf(ordRole).indexOf(k),+d)},
   mvplace(){const [k,d]=g.split('|');mvArr(C.tour,C.tour.indexOf(k),+d)},
@@ -1461,11 +1467,11 @@ $('#placedone').onclick=()=>{S.placing=null;world._view=null;$('#placebar').hidd
 
 /* ---- saving ---- */
 const merge=j=>({...structuredClone(DEF),...j,space:{...DEF.space,...j.space},theme:{...DEF.theme,...j.theme,col:{...DEF.theme.col,...j.theme?.col},...(j.theme?.vehicle=='rocket'?{vehicle:'plane'}:{})},hero:{...DEF.hero,...j.hero},contact:{...DEF.contact,...j.contact},next:{...DEF.next,...j.next}});
-const save=async()=>{status('Saving\u2026');const art=await claude.use('artifact');if(!art){status('Saving only works inside Claude, signed in as the page\u2019s owner.');return}
+const save=async()=>{if(GH)return ghSave();status('Saving\u2026');const art=await claude.use('artifact');if(!art){status('Saving only works inside Claude, signed in as the page\u2019s owner.');return}
  const files={'content.json':JSON.stringify(C)};for(const p in PENDING)files[p]=PENDING[p];for(const p of GONE)files[p]=null;
  try{await art.publish(files);for(const p in PENDING)delete PENDING[p];GONE.clear();dirt(false);status('Saved. Everyone with the link now sees this version.')}
  catch(err){const c=err?.code;status(c=='not_writer'||c=='not_granted'?'Only the page\u2019s owner can save changes.':c=='capability_disabled'?'Saving from the page is off while it\u2019s shared publicly. Download a backup, then ask Claude to publish it, or unshare, save and share again.':c=='too_large'?'Those photos are too big to save at once. Remove a few and save again.':c=='rate_limited'?'Saving too often. Wait a minute and try again.':c=='conflict'?'A newer version was saved somewhere else, so the page is reloading.':'Saving didn\u2019t work. Try again in a moment.')}};
-const exportIt=async()=>{const d=await claude.use('downloads');const data=JSON.stringify(C,null,1);try{if(!d)throw 0;await d.save({filename:'portfolio-backup.json',data});status('Backup downloaded. Photos aren\u2019t inside it; they stay in the page.')}catch(e){if(e?.code=='declined')return;try{await navigator.clipboard.writeText(data);status('Couldn\u2019t download here, so the backup was copied. Paste it into a text file.')}catch{status('Couldn\u2019t download the backup here.')}}};
+const exportIt=async()=>{const d=window.claude?await claude.use('downloads'):null;const data=JSON.stringify(C,null,1);try{if(!d){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='content.json';document.body.append(a);a.click();a.remove();status('Downloaded content.json.');return}await d.save({filename:'portfolio-backup.json',data});status('Backup downloaded. Photos aren\u2019t inside it; they stay in the page.')}catch(e){if(e?.code=='declined')return;try{await navigator.clipboard.writeText(data);status('Couldn\u2019t download here, so the backup was copied. Paste it into a text file.')}catch{status('Couldn\u2019t download the backup here.')}}};
 
 /* ---- scrapbook pages you design yourself: covers, spreads, photos, stickers, shapes, text and drawing ---- */
 const PGH=Math.round(1000/.74);
@@ -1730,6 +1736,56 @@ book.addEventListener('pointerdown',e=>{if(!cut||e.target!==cut.cv)return;e.prev
 book.addEventListener('pointermove',e=>{if(!cut?.drag)return;e.stopPropagation();const [x,y]=cutPt(e);brush(x,y,cut.tool)},true);
 book.addEventListener('pointerup',e=>{if(cut?.drag){cut.drag=0;e.stopPropagation()}},true);
 book.addEventListener('input',e=>{const k=e.target.dataset.cv;if(!k||!cut)return;e.stopPropagation();cut[k]=+e.target.value},true);
+
+/* ---- editing on the GitHub Pages copy: save straight into the repository ---- */
+const GHK='fz-gh-key-v1',GHT='fz-gh-tok';
+const ghRepo=()=>{const h=location.hostname.toLowerCase(),o=h.replace(/\.github\.io$/,''),seg=location.pathname.split('/').filter(Boolean)[0];return o+'/'+(seg&&!/\.html?$/.test(seg)?seg:o+'.github.io')};
+const ghStored=()=>{try{return JSON.parse(localStorage.getItem(GHK)||'null')}catch{return null}};
+const ghKeyFrom=async(pw,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:250000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ghSeal=async(tok,pw,repo)=>{const salt=hex(crypto.getRandomValues(new Uint8Array(16))),iv=crypto.getRandomValues(new Uint8Array(12)),k=await ghKeyFrom(pw,salt);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(tok));localStorage.setItem(GHK,JSON.stringify({salt,iv:b64(iv),ct:b64(ct),repo}))};
+const ghOpen=async pw=>{const s=ghStored();if(!s)return null;try{const k=await ghKeyFrom(pw,s.salt);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(s.iv)},k,unb64(s.ct));return new TextDecoder().decode(pt)}catch{return null}};
+const ghTok=()=>sessionStorage.getItem(GHT);
+const gh=async(path,opt={},tok=ghTok())=>{const r=await fetch('https://api.github.com'+path,{...opt,headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',Authorization:'Bearer '+tok,...(opt.body?{'Content-Type':'application/json'}:{}),...opt.headers}});if(!r.ok){const e=new Error('gh '+r.status);e.status=r.status;try{e.body=await r.json()}catch{}throw e}return r.status==204?null:r.json()};
+const ghRepoName=()=>ghStored()?.repo||ghRepo();
+const ghUnlock=async()=>{if(ghTok()){openEd();ghFresh();return}
+ const s=ghStored();lockMode=s?'ghcheck':'ghnew';
+ if(s){$('#lockmsg').textContent='Enter your password to edit this page.';$('#lockin').innerHTML='<label class="f"><span>Password</span><input type="password" id="pw1" autocomplete="current-password" required></label><p class="hint">Forgot it? <button type="button" class="linkb" id="ghreset">Disconnect this browser</button> and set it up again with a new GitHub key.</p>';$('#lockgo').textContent='Unlock'}
+ else{$('#lockmsg').textContent='Connect this browser to your GitHub repository, so Save puts your changes on the site.';
+  $('#lockin').innerHTML=`<ol class="ghsteps"><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a>.</li><li>Give it a name, and an expiry (up to a year).</li><li><b>Repository access:</b> Only select repositories, then pick <b>${esc(ghRepo().split('/')[1])}</b>.</li><li><b>Permissions:</b> Repository permissions, <b>Contents: Read and write</b>.</li><li>Generate it, copy it, and paste it below. It stays in this browser only, locked with your password.</li></ol>
+  <label class="f"><span>GitHub key</span><input type="password" id="ghtok" autocomplete="off" spellcheck="false" required placeholder="github_pat_..."></label>
+  <label class="f"><span>Repository</span><input id="ghrepo" value="${esc(ghRepo())}" spellcheck="false" required></label>
+  <label class="f"><span>Choose a password</span><input type="password" id="pw1" autocomplete="new-password" minlength="4" required></label><label class="f"><span>Type it again</span><input type="password" id="pw2" autocomplete="new-password" required></label>`;$('#lockgo').textContent='Connect'}
+ $('#lockgo').disabled=false;lockD.showModal();($('#ghtok')||$('#pw1')).focus();
+ $('#ghreset')?.addEventListener('click',()=>{if(!confirmReset.armed){confirmReset.armed=1;$('#ghreset').textContent='Tap again to disconnect';return}localStorage.removeItem(GHK);sessionStorage.removeItem(GHT);confirmReset.armed=0;lockD.close();ghUnlock()})};
+const confirmReset={armed:0};
+const ghSubmit=async()=>{const p1=$('#pw1')?.value||'',bad=t=>{$('#lockmsg').textContent=t;$('#lockgo').disabled=false};$('#lockgo').disabled=true;
+ if(lockMode=='ghnew'){const tok=$('#ghtok').value.trim(),repo=$('#ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,'');
+  if(!tok)return bad('Paste your GitHub key first.');if(p1.length<4)return bad('Use at least 4 characters for the password.');if(p1!=$('#pw2').value)return bad('The two passwords don\u2019t match.');
+  $('#lockmsg').textContent='Checking the key with GitHub\u2026';
+  try{const r=await gh('/repos/'+repo,{},tok);if(!r.permissions?.push)return bad('That key can read the repository but can\u2019t save to it. Give it Contents: Read and write.');}catch(e){return bad(e.status==401?'GitHub didn\u2019t accept that key. Copy it again and paste it in.':e.status==404?'That key can\u2019t see '+repo+'. Check the repository name and the key\u2019s repository access.':'Couldn\u2019t reach GitHub. Check your connection and try again.')}
+  await ghSeal(tok,p1,repo);sessionStorage.setItem(GHT,tok)}
+ else{const tok=await ghOpen(p1);if(!tok)return bad('That password doesn\u2019t match.');sessionStorage.setItem(GHT,tok)}
+ sessionStorage.setItem(LS,'1');lockD.close();openEd();ghFresh()};
+/* when editing, start from the newest saved content (the site can lag a minute behind GitHub) */
+const ghFresh=async()=>{if(dirty)return;try{const r=await fetch(`https://api.github.com/repos/${ghRepoName()}/contents/content.json?t=${Date.now()}`,{headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+ghTok()}});if(!r.ok)return;const j=await r.json();if(j?.v&&JSON.stringify(j)!=JSON.stringify(C)){C=merge(j);drawAll();world?.rebuild?.();renderEd()}}catch{}};
+const blob64=b=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.onerror=rej;f.readAsDataURL(b)});
+const ghSave=async(retry)=>{if(!ghTok()){status('Unlock edit mode again to save.');sessionStorage.removeItem(LS);ghUnlock();return}
+ status('Saving to GitHub\u2026');const repo=ghRepoName(),base='/repos/'+repo;
+ try{const info=await gh(base),br=info.default_branch||'main',ref=await gh(`${base}/git/ref/heads/${br}`),head=ref.object.sha,cm=await gh(`${base}/git/commits/${head}`);
+  const tree=[];const c=await gh(`${base}/git/blobs`,{method:'POST',body:JSON.stringify({content:JSON.stringify(C),encoding:'utf-8'})});tree.push({path:'content.json',mode:'100644',type:'blob',sha:c.sha});
+  for(const [p,b] of Object.entries(PENDING)){const bl=await gh(`${base}/git/blobs`,{method:'POST',body:JSON.stringify({content:await blob64(b),encoding:'base64'})});tree.push({path:p,mode:'100644',type:'blob',sha:bl.sha})}
+  for(const p of GONE)if(!PENDING[p])tree.push({path:p,mode:'100644',type:'blob',sha:null});
+  const t=await gh(`${base}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:cm.tree.sha,tree})});
+  const n=await gh(`${base}/git/commits`,{method:'POST',body:JSON.stringify({message:'Update portfolio content from the site',tree:t.sha,parents:[head]})});
+  await gh(`${base}/git/refs/heads/${br}`,{method:'PATCH',body:JSON.stringify({sha:n.sha})});
+  for(const p in PENDING)delete PENDING[p];GONE.clear();dirt(false);status('Saved to GitHub. The site shows it in about a minute.')}
+ catch(e){if((e.status==422||e.status==409)&&!retry)return ghSave(1);
+  status(e.status==401?'GitHub no longer accepts your key (it may have expired). Use Lock, then unlock and choose Disconnect this browser to add a new one.':e.status==403||e.status==404?'Your key can\u2019t save to this repository. Check it has Contents: Read and write.':e.status==422&&String(e.body?.message||'').includes('too large')?'A photo is too large for GitHub. Try a smaller one.':'Saving to GitHub didn\u2019t work. Your edits are kept as a draft; try again in a moment.')}};
+if(GH){$('#edbtn').classList.add('ghhide');const k=document.createElement('button');k.id='ghkey';k.type='button';k.setAttribute('aria-label','Edit');k.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+ (document.querySelector('#arrivals footer')||document.body).append(k);k.onclick=()=>{$('#edbtn').classList.remove('ghhide');unlock()};
+ if(sessionStorage.getItem(LS)&&ghTok())$('#edbtn').classList.remove('ghhide');
+ if(location.hash=='#edit')setTimeout(()=>k.click(),400)}
 
 /* ---- start: load saved content, draw, then the globe ---- */
 (async()=>{try{const r=await Promise.race([fetch('content.json',{cache:'no-store'}),new Promise((_,j)=>setTimeout(j,4000))]);if(r.ok){const j=await r.json();if(j&&j.v)C=merge(j)}}catch{}
