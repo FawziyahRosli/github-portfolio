@@ -108,7 +108,7 @@ nav a[hidden],.band[hidden],.proj.more[hidden],.stamp.more[hidden],#small[hidden
 .tix .sdl dt{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tix .sdl dd{font:700 14px/1.25 var(--mono);overflow-wrap:anywhere}
 @media(max-width:760px){.tix .meta{grid-template-columns:1fr 1fr}.tix .sdl{grid-column:1/-1}}
 </style>
-<style>#edbtn,#ed,#lock{display:none!important}</style>
+<style>#edbtn,#ed,#lock,#draftbar{display:none!important}</style>
 </head>
 <body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="pgPink" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff3ec"/><stop offset=".6" stop-color="#ffd6c4"/><stop offset="1" stop-color="#eaa98f"/></radialGradient><radialGradient id="pgBlue" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#f1f8ff"/><stop offset=".6" stop-color="#c4def5"/><stop offset="1" stop-color="#8fb8e0"/></radialGradient><radialGradient id="pgCream" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fdf1e4"/><stop offset="1" stop-color="#e6cdb5"/></radialGradient><radialGradient id="pgLilac" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fdf8ff"/><stop offset=".6" stop-color="#eadcfb"/><stop offset="1" stop-color="#c9b0ea"/></radialGradient></defs></svg>
 
@@ -584,6 +584,10 @@ nav b.home{cursor:pointer}nav b.home:hover{color:var(--acc)}
 .hobp.on{opacity:1;pointer-events:auto}
 .hobp b{font:700 16px Gaegu,cursive}.hobp span{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#a0705a}
 .hobp::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg)}
+
+#draftbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:80;width:min(94vw,560px);background:#fff;color:#0f2a43;border-radius:16px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#draftbar p{margin:0}#draftbar div{display:flex;gap:8px}
+#ed.dirty [data-act=save]{animation:savep 1.8s ease-in-out infinite}@keyframes savep{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc),transparent 65%)}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -1272,7 +1276,21 @@ document.body.insertAdjacentHTML('beforeend',`<button id="edbtn" aria-label="Edi
 <dialog id="lock" aria-label="Edit mode"><form method="dialog" id="lockf"><h2>Edit mode</h2><p id="lockmsg">Checking who you are\u2026</p><div id="lockin"></div><div class="row"><button class="btn" id="lockgo" disabled>Unlock</button><button class="btn alt" value="x" formnovalidate>Cancel</button></div></form></dialog>
 <div id="placebar" hidden><p id="placemsg"></p><div class="row"><button class="btn" id="placedone">Done</button></div></div>`);
 const status=t=>{const s=$('#edstat');if(s)s.textContent=t};
-const dirt=(v=true)=>{dirty=v;$('#edbtn').classList.toggle('dirty',v);status(v?'Unsaved changes. Visitors still see the last saved version.':'All changes saved.')};
+const dirt=(v=true)=>{dirty=v;$('#edbtn').classList.toggle('dirty',v);ed.classList.toggle('dirty',v);status(v?'Unsaved changes. Kept as a draft in this browser until you press Save for everyone.':'All changes saved.');v?draftSoon():draftClear()};
+/* drafts: unsaved edits (and new photos) kept in this browser, so a refresh or reload doesn't lose them */
+const DK='fz-draft-v1';let dT=0;
+const idb=()=>new Promise((res,rej)=>{try{const q=indexedDB.open('fz-portfolio',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(x){rej(x)}});
+const idbDo=async(fn)=>{const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('d','readwrite'),st=tx.objectStore('d'),r=fn(st);tx.oncomplete=()=>res(r?.result);tx.onerror=()=>rej(tx.error)})};
+const draftSave=async()=>{try{await idbDo(st=>st.put({t:Date.now(),c:JSON.stringify(C),pending:{...PENDING},gone:[...GONE]},DK))}catch{try{localStorage.setItem(DK,JSON.stringify({t:Date.now(),c:JSON.stringify(C)}))}catch{}}};
+const draftSoon=()=>{clearTimeout(dT);dT=setTimeout(draftSave,700)};
+const draftClear=()=>{clearTimeout(dT);try{idbDo(st=>st.delete(DK)).catch(()=>{})}catch{}try{localStorage.removeItem(DK)}catch{}};
+const draftGet=async()=>{try{const d=await idbDo(st=>st.get(DK));if(d)return d}catch{}try{const s=localStorage.getItem(DK);if(s)return JSON.parse(s)}catch{}return null};
+window.draftCheck=async()=>{const d=await draftGet();if(!d||!d.c)return;if(d.c==JSON.stringify(C)){draftClear();return}
+ const bar=document.createElement('div');bar.id='draftbar';const when=new Date(d.t).toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+ bar.innerHTML=`<p><b>You have unsaved edits</b> from ${esc(when)}.</p><div><button class="btn" data-d="restore">Bring them back</button><button class="sm" data-d="drop">Discard</button></div>`;document.body.append(bar);
+ bar.addEventListener('click',async ev=>{const b=ev.target.closest('[data-d]');if(!b)return;if(b.dataset.d=='drop'){if(!bar.dataset.sure){bar.dataset.sure=1;b.textContent='Tap again to discard';return}draftClear();bar.remove();return}
+  try{C=merge(JSON.parse(d.c));for(const [p,blob] of Object.entries(d.pending||{})){PENDING[p]=blob;BLOBS[p]=URL.createObjectURL(blob)}for(const p of d.gone||[])GONE.add(p);drawAll();world?.rebuild?.();bar.remove();if(sessionStorage.getItem(LS)){openEd()}dirt(true);status('Your edits are back. Press Save for everyone to keep them for good.')}catch{bar.remove()}})};
+addEventListener('beforeunload',e=>{if(dirty){draftSave();e.preventDefault();e.returnValue=''}});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
 /* ---- password ---- */
@@ -1715,7 +1733,7 @@ book.addEventListener('input',e=>{const k=e.target.dataset.cv;if(!k||!cut)return
 
 /* ---- start: load saved content, draw, then the globe ---- */
 (async()=>{try{const r=await Promise.race([fetch('content.json',{cache:'no-store'}),new Promise((_,j)=>setTimeout(j,4000))]);if(r.ok){const j=await r.json();if(j&&j.v)C=merge(j)}}catch{}
- drawAll();ready=start().then(wake).catch(e=>{console.error(e);$('#again').hidden=true});
+ drawAll();window.draftCheck?.();ready=start().then(wake).catch(e=>{console.error(e);$('#again').hidden=true});
  if(sessionStorage.getItem(LS)&&!dirty)$('#edbtn').classList.add('open')})();
 }
 
