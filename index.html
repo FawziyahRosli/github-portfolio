@@ -593,6 +593,7 @@ nav b.home{cursor:pointer}nav b.home:hover{color:var(--acc)}
 #ghkey:hover,#ghkey:focus-visible{opacity:.8}
 .linkb{background:none;padding:0;color:var(--acc);text-decoration:underline;font:inherit}
 .ghsteps{margin:4px 0 12px 18px;display:grid;gap:6px;font-size:14px}.ghsteps a{color:var(--acc)}
+#ed footer .ghrow{margin-top:6px;opacity:.85}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -1378,7 +1379,7 @@ const renderEd=()=>{const y=$('#edbody')?.scrollTop||0;let h='';
   `<h3>Cabin crew: your cats</h3><p class="hint">One polaroid per cat. Tapping it opens their scrapbook, which you can design like your travel ones, with a button to play their photos as a film roll. The first photo is the polaroid unless you pick a cover.</p>${fld('Heading','catsTitle')}${fld('Line under it','catsSub')}`+listEd('cats',[['n','Name'],['t','About them','area'],['img','','img'],['photos','','photos']],'Add a cat',{n:'New cat',t:'',img:'',photos:[]})+
   `<h3>Extra sections</h3><p class="hint">Anything else: hobbies, what you\u2019re watching, awards. Each block can have a photo.</p>${fld('Section heading','extrasTitle')}`+listEd('extras',[['h','Title'],['t','Text','area'],['img','','img']],'Add a block',{h:'New block',t:'',img:''});
  ed.innerHTML=`<header><b>Edit mode</b><span class="row"><button class="sm" data-act="mini">${ed.classList.contains('mini')?'Show panel':'Hide panel'}</button><button class="sm" data-act="close">Close</button></span></header><nav class="tabs">${TABS.map(([k,n])=>`<button class="${k==edTab?'on':''}" data-act="tab" data-arg="${k}">${n}</button>`).join('')}</nav><div id="edbody">${tip}${h}</div>
- <footer><p id="edstat"></p><div class="row"><button class="btn" data-act="save">Save for everyone</button><button class="sm" data-act="export">Download backup</button>${up('Restore backup','__import')}<button class="sm" data-act="lock">Lock</button></div></footer>`;
+ <footer><p id="edstat"></p><div class="row"><button class="btn" data-act="save">Save for everyone</button><button class="sm" data-act="export">Download backup</button>${up('Restore backup','__import')}<button class="sm" data-act="lock">Lock</button></div>${GH?`<div class="row ghrow"><button class="sm" data-act="ghswap">Change GitHub key</button><button class="sm danger" data-act="rmgh">${armed=='rmgh'?'Tap again to disconnect':'Disconnect this browser'}</button></div>`:''}</footer>`;
  dirt(dirty);$('#edbody').scrollTop=y};
 /* ---- click anything on the page to edit it there ---- */
 const goTo=p=>{const x=p.split('.'),r=x[0],id=x[1];
@@ -1439,6 +1440,7 @@ ed.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(
   rescol(){for(const k of ['acc','band','workBg','tkPaper','tkInk','tkBand','logBg','endBg'])C.theme[k]=DEF.theme[k]},
   scrap(){openStudio(g);return 1},scrapc(){openStudio('cat:'+g);return 1},
   planetx(){if((C.space.planet??'random')!='random')C.space.planet='random';window.planetShuffle?.();return 'ui'},
+  ghswap(){ghSwap();return 1},rmgh(){if(armed!='rmgh'){armed='rmgh';return 'ui'}armed='';localStorage.removeItem('fz-gh-key-v1');sessionStorage.removeItem('fz-gh-tok');sessionStorage.removeItem(LS);ed.hidden=true;document.body.classList.remove('editing','edmini');$('#edbtn').classList.add('ghhide');return 1},
   save(){save();return 1},export(){exportIt();return 1}};
  if(!doIt[a])return;const q=doIt[a]();if(q===1)return;if(q!='ui'){dirt();drawAll()}renderEd()});
 
@@ -1759,12 +1761,18 @@ const ghUnlock=async()=>{if(ghTok()){openEd();ghFresh();return}
  $('#lockgo').disabled=false;lockD.showModal();($('#ghtok')||$('#pw1')).focus();
  $('#ghreset')?.addEventListener('click',()=>{if(!confirmReset.armed){confirmReset.armed=1;$('#ghreset').textContent='Tap again to disconnect';return}localStorage.removeItem(GHK);sessionStorage.removeItem(GHT);confirmReset.armed=0;lockD.close();ghUnlock()})};
 const confirmReset={armed:0};
+const ghSwap=()=>{lockMode='ghswap';$('#lockmsg').textContent='Paste your new GitHub key. Your password stays the same.';
+ $('#lockin').innerHTML=`<p class="hint">Make one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub: new fine-grained token</a> with Only select repositories: <b>${esc(ghRepoName().split('/')[1])}</b>, and Contents: Read and write.</p><label class="f"><span>New GitHub key</span><input type="password" id="ghtok" autocomplete="off" spellcheck="false" required placeholder="github_pat_..."></label><label class="f"><span>Your password</span><input type="password" id="pw1" autocomplete="current-password" required></label>`;
+ $('#lockgo').textContent='Use new key';$('#lockgo').disabled=false;lockD.showModal();$('#ghtok').focus()};
 const ghSubmit=async()=>{const p1=$('#pw1')?.value||'',bad=t=>{$('#lockmsg').textContent=t;$('#lockgo').disabled=false};$('#lockgo').disabled=true;
  if(lockMode=='ghnew'){const tok=$('#ghtok').value.trim(),repo=$('#ghrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,'');
   if(!tok)return bad('Paste your GitHub key first.');if(p1.length<4)return bad('Use at least 4 characters for the password.');if(p1!=$('#pw2').value)return bad('The two passwords don\u2019t match.');
   $('#lockmsg').textContent='Checking the key with GitHub\u2026';
   try{const r=await gh('/repos/'+repo,{},tok);if(!r.permissions?.push)return bad('That key can read the repository but can\u2019t save to it. Give it Contents: Read and write.');}catch(e){return bad(e.status==401?'GitHub didn\u2019t accept that key. Copy it again and paste it in.':e.status==404?'That key can\u2019t see '+repo+'. Check the repository name and the key\u2019s repository access.':'Couldn\u2019t reach GitHub. Check your connection and try again.')}
   await ghSeal(tok,p1,repo);sessionStorage.setItem(GHT,tok)}
+ else if(lockMode=='ghswap'){const tok=$('#ghtok').value.trim(),s=ghStored();if(!tok)return bad('Paste your new GitHub key first.');if(s&&!(await ghOpen(p1))&&!ghTok())return bad('That password doesn\u2019t match.');if(s){try{const k=await ghKeyFrom(p1,s.salt);await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(s.iv)},k,unb64(s.ct))}catch{return bad('That password doesn\u2019t match.')}}
+  $('#lockmsg').textContent='Checking the key with GitHub\u2026';const repo=ghRepoName();try{const r=await gh('/repos/'+repo,{},tok);if(!r.permissions?.push)return bad('That key can\u2019t save to the repository. Give it Contents: Read and write.')}catch(e){return bad(e.status==401?'GitHub didn\u2019t accept that key. Copy it again and paste it in.':e.status==404?'That key can\u2019t see '+repo+'. Check its repository access.':'Couldn\u2019t reach GitHub. Try again.')}
+  await ghSeal(tok,p1,repo);sessionStorage.setItem(GHT,tok);lockD.close();status('New GitHub key saved. You can save as usual.');return}
  else{const tok=await ghOpen(p1);if(!tok)return bad('That password doesn\u2019t match.');sessionStorage.setItem(GHT,tok)}
  sessionStorage.setItem(LS,'1');lockD.close();openEd();ghFresh()};
 /* when editing, start from the newest saved content (the site can lag a minute behind GitHub) */
